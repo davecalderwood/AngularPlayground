@@ -1,0 +1,22 @@
+:host { display: contents; }
+.quality-trigger { color: #8a5700; }
+.quality-panel {
+  box-sizing: border-box;
+  width: min(440px, 95vw);
+  max-height: min(70vh, 600px);
+  overflow: auto;
+  padding: 16px;
+  background: white;
+  border: 1px solid #e3c88a;
+  border-radius: 6px;
+  box-shadow: 0 4px 16px #0003;
+  color: #29231a;
+}
+header { display: flex; align-items: center; gap: 10px; color: #8a5700; }
+header div { flex: 1; }
+p { line-height: 1.4; }
+ul { list-style: none; padding: 0; margin: 0; }
+li { border-top: 1px solid #eee1c6; padding: 12px 0; }
+.name { overflow-wrap: anywhere; }
+.issues { color: #8a5700; margin: 8px 0; }
+.issues li { border: 0; padding: 2px 0; }

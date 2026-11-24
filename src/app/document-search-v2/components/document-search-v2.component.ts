@@ -7,6 +7,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatSelectModule } from '@angular/material/select';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTreeModule, MatTree } from '@angular/material/tree';
+import { MatDialog, MatDialogModule } from '@angular/material/dialog';
 // Remove deprecated NestedTreeControl
 // import { NestedTreeControl } from '@angular/cdk/tree';
 import { AgGridAngular } from 'ag-grid-angular';
@@ -36,6 +37,9 @@ import { PageCacheService } from '../services/page-cache.service';
 import { DocumentFetchService } from '../services/document-fetch.service';
 import { DocumentCacheService } from '../services/document-cache.service';
 import { SubcategoryCount } from '../models/document-page.model';
+import { DocumentDataService } from '../../documents/document-data.service';
+import { DataQualityIndicatorComponent, DocumentDataQualityService } from '../../document-data-quality';
+import { DEMO_CATEGORIES, DemoMetadata, DocumentQualityDemoEditorComponent } from './document-quality-demo';
 
 interface DocumentNode {
   id: string;
@@ -61,7 +65,10 @@ interface DocumentNode {
     MatProgressSpinnerModule,
     MatTreeModule,
     AgGridAngular,
+    MatDialogModule,
+    DataQualityIndicatorComponent,
   ],
+  providers: [DocumentDataQualityService],
   templateUrl: './document-search-v2.component.html',
   styleUrls: ['./document-search-v2.component.scss'],
 })
@@ -118,7 +125,22 @@ export class DocumentSearchV2Component implements OnInit, OnDestroy, AfterViewIn
     private cacheService: PageCacheService,
     private documentFetchService: DocumentFetchService,
     private documentCacheService: DocumentCacheService, // To initialize cache opts
-  ) {}
+    private documentDataService: DocumentDataService,
+    private dialog: MatDialog,
+    readonly quality: DocumentDataQualityService<PaginatedTableSet>,
+  ) {
+    this.quality.initialize(DEMO_CATEGORIES, {
+      documentId: doc => doc.id,
+      documentName: doc => doc.name,
+      documentCategoryId: doc => doc.quality_category_id,
+      documentSubcategoryId: doc => doc.quality_subcategory_id,
+      categoryId: category => category.id,
+      categoryName: category => category.name,
+      subcategories: category => category.subcategories,
+      subcategoryId: subcategory => subcategory,
+      subcategoryName: subcategory => subcategory,
+    });
+  }
 
   ngOnInit(): void {
     const cachedTree = this.cacheService.get('docTree');
@@ -165,6 +187,7 @@ export class DocumentSearchV2Component implements OnInit, OnDestroy, AfterViewIn
   private executeSearch(query: string) {
     // Cancel previous search and page loads
     this.cancelCurrentRequest('New search started');
+    this.quality.clear();
 
     this.searching = true;
     this.treeData = [];
@@ -501,8 +524,29 @@ export class DocumentSearchV2Component implements OnInit, OnDestroy, AfterViewIn
         }),
       )
       .subscribe((docs) => {
+        this.quality.validateDocuments(docs);
         this.rowData = docs;
       });
+  }
+
+  openDemoEditor(value: unknown): void {
+    if (!value || typeof value !== 'object' || !('id' in value) || typeof value.id !== 'number') {
+      console.error('Cannot edit an unidentified demo document.');
+      return;
+    }
+    const document = this.quality.getInvalidDocuments().find(item => item.document === value)?.document;
+    if (!document) {
+      console.error('Demo document is no longer available for editing.');
+      return;
+    }
+    this.dialog.open<DocumentQualityDemoEditorComponent, PaginatedTableSet, DemoMetadata>(
+      DocumentQualityDemoEditorComponent, { data: document },
+    ).afterClosed().pipe(takeUntil(this.destroy$)).subscribe(metadata => {
+      if (!metadata) return;
+      const updated = this.documentDataService.saveDemoMetadata(document.id, metadata.categoryId, metadata.subcategoryId);
+      this.quality.revalidateDocument(updated);
+      this.rowData = [...this.rowData];
+    });
   }
 
   isNodeActive(node: DocumentNode): boolean {

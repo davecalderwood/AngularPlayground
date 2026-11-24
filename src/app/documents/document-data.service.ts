@@ -10,6 +10,14 @@ import {
 export class DocumentDataService {
   private readonly fakeDocuments: PaginatedTableSet[] = this.buildFakeDocuments();
 
+  saveDemoMetadata(id: number, categoryId: number | null, subcategoryId: string | null): PaginatedTableSet {
+    const document = this.fakeDocuments.find(row => row.id === id);
+    if (!document) throw new Error(`Demo document ${id} was not found.`);
+    document.quality_category_id = categoryId;
+    document.quality_subcategory_id = subcategoryId;
+    return document;
+  }
+
   getDocumentsForSubcategory(
     jobId: string,
     request: QueryTableRequest
@@ -127,7 +135,13 @@ export class DocumentDataService {
             type: i % 2 === 0 ? 'PDF' : 'DOCX',
             status: i % 3 === 0 ? 'Archived' : 'Ready',
             author: i % 2 === 0 ? 'Jane Smith' : 'David Calderwood',
-            created_date: date
+            created_date: date,
+            // Deliberately broken mapper output, separate from the search grouping fields.
+            quality_category_id: subcategory === 'Benefits' && i === 1 ? null :
+              subcategory === 'Benefits' && i === 2 ? 999 :
+              subcategory === 'Benefits' && i === 3 ? 1 : category.categoryId,
+            quality_subcategory_id: subcategory === 'Benefits' && i === 4 ? null :
+              subcategory === 'Benefits' && i === 5 ? 'Unknown mapper value' : subcategory
           });
 
           id++;

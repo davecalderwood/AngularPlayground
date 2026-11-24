@@ -1,0 +1,34 @@
+<ng-container *ngIf="quality.invalidDocuments$ | async as documents">
+  <ng-container *ngIf="documents.length">
+    <button mat-button class="quality-trigger" cdkOverlayOrigin #origin="cdkOverlayOrigin"
+      (click)="open = !open" [attr.aria-expanded]="open"
+      [attr.aria-label]="documents.length + ' documents with incorrect metadata'"
+      aria-haspopup="dialog" matTooltip="Incorrect document metadata has been detected">
+      <mat-icon>warning</mat-icon> {{ documents.length }}
+    </button>
+    <ng-template cdkConnectedOverlay [cdkConnectedOverlayOrigin]="origin"
+      [cdkConnectedOverlayOpen]="open" [cdkConnectedOverlayHasBackdrop]="true"
+      cdkConnectedOverlayBackdropClass="cdk-overlay-transparent-backdrop"
+      (backdropClick)="open = false" (detach)="open = false"
+      (overlayKeydown)="onKeydown($event)">
+      <section class="quality-panel" role="dialog" aria-label="Document Data Quality" cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
+        <header>
+          <mat-icon>warning</mat-icon>
+          <div><strong>Document Data Quality</strong><div>{{ documents.length }} affected documents</div></div>
+          <button mat-icon-button aria-label="Close data quality panel" (click)="open = false"><mat-icon>close</mat-icon></button>
+        </header>
+        <p>These documents contain missing or incorrect metadata. Edit the affected documents to correct their category or subcategory assignments.</p>
+        <ul>
+          <li *ngFor="let item of documents">
+            <strong class="name">{{ item.name }}</strong>
+            <div>ID: {{ item.documentId }}</div>
+            <div>Category: {{ item.categoryName || item.categoryId || 'Missing' }}</div>
+            <div>Subcategory: {{ item.subcategoryName || item.subcategoryId || 'Missing' }}</div>
+            <ul class="issues"><li *ngFor="let issue of item.issues">{{ issueLabels[issue] }}</li></ul>
+            <button mat-stroked-button (click)="edit(item)" [attr.aria-label]="'Edit ' + item.name">Edit</button>
+          </li>
+        </ul>
+      </section>
+    </ng-template>
+  </ng-container>
+</ng-container>

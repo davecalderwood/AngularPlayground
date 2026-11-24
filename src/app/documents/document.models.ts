@@ -111,5 +111,9 @@ export interface PaginatedTableSet {
   author: string;
   created_date: string;
 
+  // Simulated mapper output used by the document search v2 quality demo.
+  quality_category_id?: number | null;
+  quality_subcategory_id?: string | null;
+
   [key: string]: any;
 }
