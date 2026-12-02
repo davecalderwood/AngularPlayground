@@ -52,6 +52,15 @@
         {{ isSplitView ? 'Close Split View' : 'Split View' }}
       </button>
 
+      <button
+        type="button"
+        (click)="clearAllFilters()"
+        [disabled]="searching || !showGrid || !documentFilterService.hasActiveColumnFilters()"
+        class="clear-filters-btn"
+      >
+        Clear Filters
+      </button>
+
       <label class="grouping-select">
         Grouping:
         <select [formControl]="groupingControl" (change)="onGroupingChange()">
@@ -60,6 +69,55 @@
           <option value="sectionOnly">Section Only</option>
         </select>
       </label>
+
+      <button
+        type="button"
+        (click)="toggleDebugPanel()"
+        class="debug-btn"
+        title="Show debug filter information"
+      >
+        {{ showDebugPanel ? '◀ Debug' : 'Debug ▶' }}
+      </button>
+    </div>
+
+    <!-- Debug Panel -->
+    <div class="debug-panel" *ngIf="showDebugPanel">
+      <div class="debug-title">Filter Debug Info</div>
+      <div class="debug-content">
+        <div class="debug-section">
+          <strong>Job ID:</strong>
+          <code>{{ currentJobId || 'N/A' }}</code>
+        </div>
+        <div class="debug-section">
+          <strong>Navigation Filter:</strong>
+          <code>{{ documentFilterService.getNavigationFilter() || '(none)' }}</code>
+        </div>
+        <div class="debug-section">
+          <strong>Column Filters:</strong>
+          <code *ngIf="documentFilterService.getColumnOnlyFilter(); else noColumnFilters">
+            {{ documentFilterService.getColumnOnlyFilter() }}
+          </code>
+          <ng-template #noColumnFilters>
+            <code>(none)</code>
+          </ng-template>
+        </div>
+        <div class="debug-section">
+          <strong>Combined Filter:</strong>
+          <code>{{ documentFilterService.getCombinedFilter() || '(none)' }}</code>
+          <button
+            type="button"
+            (click)="copyToClipboard(documentFilterService.getCombinedFilter())"
+            class="copy-btn"
+            *ngIf="documentFilterService.getCombinedFilter()"
+          >
+            Copy
+          </button>
+        </div>
+        <div class="debug-section">
+          <strong>Filter Summary:</strong>
+          <pre>{{ documentFilterService.getDebugString() }}</pre>
+        </div>
+      </div>
     </div>
 
     <!-- The overlay modal activated during the search process -->

@@ -9,7 +9,7 @@ import {
   RowGroupOpenedEvent,
 } from 'ag-grid-community';
 import { AgGridAngular } from 'ag-grid-angular';
-import { EMPTY } from 'rxjs';
+import { EMPTY, Subscription } from 'rxjs';
 import {
   catchError,
   filter,
@@ -30,6 +30,9 @@ import {
   DocumentTreeRow,
   DocumentTreeSummaryDto,
 } from './document.models';
+import { DocumentFilterService } from './document-filter/document-filter.service';
+import { DocumentColumnFilterComponent } from './document-filter/document-column-filter.component';
+import { createColumnFilterConfig } from './document-filter/column-filter-config';
 
 import 'ag-grid-enterprise';
 import {
@@ -55,7 +58,9 @@ interface ExpandedNode {
     ReactiveFormsModule,
     PaginationCellRendererComponent,
     DocumentQueryBuilderComponent,
+    DocumentColumnFilterComponent,
   ],
+  providers: [DocumentFilterService, DocumentTreeDatasourceFactory],
   templateUrl: './document-search-playground.component.html',
   styleUrls: ['./document-search-playground.component.scss'],
 })
@@ -73,6 +78,9 @@ export class DocumentSearchPlaygroundComponent {
   private expandedNodesHistory: ExpandedNode[] = [];
   private readonly MAX_TOTAL_DOCUMENTS = 250;
   private readonly MIN_PAGE_SIZE = 5;
+  
+  private filterSubscription?: Subscription;
+  currentJobId?: string;
 
   searching = false;
   showGrid = true;
@@ -81,6 +89,7 @@ export class DocumentSearchPlaygroundComponent {
   isGroupedBySection = false;
 
   showAdvancedSearch = false;
+  showDebugPanel = false;
 
   readonly advancedSearchFields: QueryFieldDefinition[] = [
     {
@@ -392,6 +401,7 @@ export class DocumentSearchPlaygroundComponent {
   constructor(
     private documentJobService: DocumentJobService,
     private datasourceFactory: DocumentTreeDatasourceFactory,
+    public documentFilterService: DocumentFilterService,
   ) {}
 
   onLeftGridReady(params: GridReadyEvent<DocumentTreeRow>): void {
@@ -661,6 +671,12 @@ export class DocumentSearchPlaygroundComponent {
       return;
     }
 
+    this.currentJobId = jobId;
+
+    // Reset filters when starting a new search
+    this.documentFilterService.clearAllColumnFilters();
+    this.documentFilterService.clearNavigationFilter();
+
     const value = this.groupingControl.value;
     let configLevels = [];
     if (value === 'sectionOnly') {
@@ -698,6 +714,23 @@ export class DocumentSearchPlaygroundComponent {
 
     this.pendingSummary = undefined;
     this.pendingJobId = undefined;
+  }
+
+  clearAllFilters(): void {
+    this.documentFilterService.clearAllColumnFilters();
+    this.documentFilterService.clearNavigationFilter();
+    
+    // Refresh the grid to reload unfiltered documents
+    if (this.leftGridApi) {
+      this.leftGridApi.refreshServerSide({ purge: true });
+    }
+    if (this.rightGridApi) {
+      this.rightGridApi.refreshServerSide({ purge: true });
+    }
+  }
+
+  toggleDebugPanel(): void {
+    this.showDebugPanel = !this.showDebugPanel;
   }
 
   private clearGrid(): void {
@@ -806,5 +839,15 @@ export class DocumentSearchPlaygroundComponent {
 
     // Optional: show the summary in the search box
     this.searchControl.setValue(query.summary);
+  }
+
+  copyToClipboard(text: string): void {
+    if (!text) return;
+    
+    navigator.clipboard.writeText(text).then(() => {
+      console.log('Copied to clipboard:', text);
+    }).catch(err => {
+      console.error('Failed to copy:', err);
+    });
   }
 }

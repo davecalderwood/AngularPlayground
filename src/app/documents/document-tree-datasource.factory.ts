@@ -5,6 +5,7 @@ import {
   IServerSideGetRowsParams
 } from 'ag-grid-community';
 import { DocumentDataService } from './document-data.service';
+import { DocumentFilterService } from './document-filter/document-filter.service';
 import {
   DocumentTreeConfiguration,
   DocumentTreeNode,
@@ -21,7 +22,10 @@ export interface CustomServerSideDatasource extends IServerSideDatasource {
 
 @Injectable({ providedIn: 'root' })
 export class DocumentTreeDatasourceFactory {
-  constructor(private documentDataService: DocumentDataService) {}
+  constructor(
+    private documentDataService: DocumentDataService,
+    private documentFilterService: DocumentFilterService
+  ) {}
 
   create(
     summary: DocumentTreeSummaryDto,
@@ -249,6 +253,56 @@ export class DocumentTreeDatasourceFactory {
   }
 
   private buildDocumentFilterBy(node: DocumentTreeNode, config: DocumentTreeConfiguration, filterModel?: any): string {
+    // Build navigation filter from the node's path
+    const navigationFilter = this.buildNavigationFilter(node, config);
+    
+    // Use DocumentFilterService to combine navigation filter with column filters
+    let combinedFilter = this.documentFilterService.getCombinedFilter(navigationFilter);
+
+    // If no combined filter, fallback to old logic for AG Grid text filters
+    if (!combinedFilter && filterModel) {
+      const allowedColumns: Record<string, string> = {
+        name: 'name',
+        type: 'type',
+        status: 'status',
+        author: 'author',
+        createdDate: 'created_date'
+      };
+
+      let filterConditions: string[] = [];
+      
+      Object.keys(filterModel).forEach(colId => {
+        const column = allowedColumns[colId];
+        if (column && filterModel[colId]) {
+          const filterInfo = filterModel[colId];
+          if (filterInfo.filterType === 'text') {
+            const filterValue = this.escapeSqlValue(filterInfo.filter);
+            if (filterInfo.type === 'contains') {
+              filterConditions.push(`${column} LIKE '%${filterValue}%'`);
+            } else if (filterInfo.type === 'equals') {
+              filterConditions.push(`${column} = '${filterValue}'`);
+            } else if (filterInfo.type === 'startsWith') {
+              filterConditions.push(`${column} LIKE '${filterValue}%'`);
+            } else if (filterInfo.type === 'endsWith') {
+              filterConditions.push(`${column} LIKE '%${filterValue}'`);
+            } else if (filterInfo.type === 'notContains') {
+              filterConditions.push(`${column} NOT LIKE '%${filterValue}%'`);
+            } else if (filterInfo.type === 'notEqual') {
+              filterConditions.push(`${column} != '${filterValue}'`);
+            }
+          }
+        }
+      });
+
+      if (filterConditions.length > 0) {
+        combinedFilter += (combinedFilter ? ' AND ' : 'WHERE ') + filterConditions.join(' AND ');
+      }
+    }
+
+    return combinedFilter;
+  }
+
+  private buildNavigationFilter(node: DocumentTreeNode, config: DocumentTreeConfiguration): string {
     let filters: string[] = [];
 
     // Map pathValues to backend columns using config
@@ -259,42 +313,7 @@ export class DocumentTreeDatasourceFactory {
       }
     }
 
-    let filterString = `WHERE ${filters.join(' AND ')}`;
-
-    if (filterModel) {
-      const allowedColumns: Record<string, string> = {
-        name: 'name',
-        type: 'type',
-        status: 'status',
-        author: 'author',
-        createdDate: 'created_date'
-      };
-
-      Object.keys(filterModel).forEach(colId => {
-        const column = allowedColumns[colId];
-        if (column && filterModel[colId]) {
-          const filterInfo = filterModel[colId];
-          if (filterInfo.filterType === 'text') {
-            const filterValue = this.escapeSqlValue(filterInfo.filter);
-            if (filterInfo.type === 'contains') {
-              filterString += ` AND ${column} LIKE '%${filterValue}%'`;
-            } else if (filterInfo.type === 'equals') {
-              filterString += ` AND ${column} = '${filterValue}'`;
-            } else if (filterInfo.type === 'startsWith') {
-              filterString += ` AND ${column} LIKE '${filterValue}%'`;
-            } else if (filterInfo.type === 'endsWith') {
-              filterString += ` AND ${column} LIKE '%${filterValue}'`;
-            } else if (filterInfo.type === 'notContains') {
-              filterString += ` AND ${column} NOT LIKE '%${filterValue}%'`;
-            } else if (filterInfo.type === 'notEqual') {
-              filterString += ` AND ${column} != '${filterValue}'`;
-            }
-          }
-        }
-      });
-    }
-
-    return filterString;
+    return filters.length > 0 ? `WHERE ${filters.join(' AND ')}` : '';
   }
 
   private buildOrderBy(sortModel: any[] | undefined): string {
